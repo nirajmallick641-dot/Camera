@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Camera Detection System</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #e2e8f0;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      h-full: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+
+    .auth-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .auth-box {
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid #0ea5e9;
+      border-radius: 16px;
+      padding: 2rem;
+      max-width: 400px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .auth-header h1 {
+      font-size: 2rem;
+      color: #0ea5e9;
+      margin-bottom: 0.5rem;
+    }
+
+    .auth-header p {
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: #cbd5e1;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 2px solid rgba(14, 165, 233, 0.3);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.6);
+      color: #e2e8f0;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #0ea5e9;
+      background: rgba(15, 23, 42, 0.8);
+      box-shadow: 0 0 10px rgba(14, 165, 233, 0.2);
+    }
+
+    .auth-btn, button {
+      padding: 0.6rem 1.2rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .auth-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+      color: white;
+      margin-top: 0.5rem;
+    }
+
+    .auth-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.5);
+    }
+
+    .toggle-auth {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+
+    .toggle-auth button {
+      background: none;
+      border: none;
+      color: #0ea5e9;
+      cursor: pointer;
+      text-decoration: underline;
+      font-weight: 600;
+      padding: 0;
+    }
+
+    .error-message, .success-message {
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      display: none;
+      animation: slideIn 0.3s ease;
+    }
+
+    .error-message {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid #ef4444;
+      color: #fca5a5;
+    }
+
+    .success-message {
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid #22c55e;
+      color: #86efac;
+    }
+
+    .error-message.show, .success-message.show {
+      display: block;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 2px solid #0ea5e9;
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-left h1 {
+      font-size: 1.5rem;
+      color: #0ea5e9;
+    }
+
+    .header-left p {
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .header-right {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .user-info {
+      text-align: right;
+    }
+
+    .user-name {
+      font-weight: 600;
+      color: #0ea5e9;
+    }
+
+    .user-email {
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .btn-logout {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 2px solid #ef4444;
+    }
+
+    .btn-logout:hover {
+      background: #ef4444;
+      color: white;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.8);
+      color: #0ea5e9;
+      border: 2px solid #0ea5e9;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #0ea5e9;
+      color: #0f172a;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: auto;
+    }
+
+    .tab-nav {
+      display: flex;
+      gap: 0;
+      border-bottom: 2px solid rgba(14, 165, 233, 0.2);
+      padding: 0 1.5rem;
+      background: rgba(15, 23, 42, 0.5);
+    }
+
+    .tab-btn {
+      padding: 1rem 1.5rem;
+      background: none;
+      color: #94a3b8;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+    }
+
+    .tab-btn:hover {
+      color: #0ea5e9;
+    }
+
+    .tab-btn.active {
+      color: #0ea5e9;
+      border-bottom-color: #0ea5e9;
+    }
+
+    .tab-content {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .tab-content.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .camera-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .video-wrapper {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 400px;
+    }
+
+    video, canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    video {
+      display: none;
+    }
+
+    .loading-spinner {
+      display: none;
+      position: absolute;
+      text-align: center;
+    }
+
+    .spinner {
+      border: 4px solid rgba(14, 165, 233, 0.2);
+      border-top: 4px solid #0ea5e9;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .status-bar {
+      display: flex;
+      gap: 1rem;
+      padding: 1rem;
+      background: rgba(15, 23, 42, 0.7);
+      border-radius: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    .status-dot.active {
+      background: #22c55e;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-box {
+      background: rgba(30, 41, 59, 0.7);
+      border: 2px solid #0ea5e9;
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #0ea5e9;
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .admin-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .admin-locked {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .admin-password-box {
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid #0ea5e9;
+      border-radius: 16px;
+      padding: 2rem;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .admin-password-box h2 {
+      color: #0ea5e9;
+      margin-bottom: 1rem;
+      font-size: 1.5rem;
+    }
+
+    .admin-password-box p {
+      color: #94a3b8;
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+    }
+
+    .admin-password-box input {
+      width: 100%;
+      padding: 0.75rem;
+      margin-bottom: 1rem;
+      border: 2px solid rgba(14, 165, 233, 0.3);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.6);
+      color: #e2e8f0;
+      font-size: 1rem;
+    }
+
+    .admin-password-box input:focus {
+      outline: none;
+      border-color: #0ea5e9;
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    .admin-password-box button {
+      width: 100%;
+    }
+
+    .admin-unlock-error {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid #ef4444;
+      color: #fca5a5;
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      display: none;
+      font-size: 0.85rem;
+    }
+
+    .admin-unlock-error.show {
+      display: block;
+    }
+
+    .admin-content {
+      display: none;
+    }
+
+    .admin-content.unlocked {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .users-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: rgba(30, 41, 59, 0.7);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #0ea5e9;
+    }
+
+    .users-table thead {
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    .users-table th {
+      padding: 1rem;
+      text-align: left;
+      color: #0ea5e9;
+      font-weight: 600;
+      border-bottom: 2px solid #0ea5e9;
+      text-transform: uppercase;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+    }
+
+    .users-table td {
+      padding: 1rem;
+      border-bottom: 1px solid rgba(14, 165, 233, 0.2);
+      color: #cbd5e1;
+    }
+
+    .users-table tbody tr:hover {
+      background: rgba(14, 165, 233, 0.1);
+    }
+
+    .empty-table {
+      text-align: center;
+      padding: 2rem;
+      color: #94a3b8;
+    }
+
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .auth-box, .admin-password-box {
+        padding: 1.5rem;
+      }
+
+      header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: flex-start;
+      }
+
+      .header-right {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .tab-content {
+        padding: 1rem;
+      }
+
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="https://cdn.tailwindcss.com/3.4.17" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="app-wrapper"><!-- AUTH PAGE -->
+   <div id="authPage" class="auth-container">
+    <div class="auth-box">
+     <div class="auth-header">
+      <h1>🎥 AI Detect</h1>
+      <p>Real-time Object Detection System</p>
+     </div>
+     <div class="error-message" id="authError"></div>
+     <div class="success-message" id="authSuccess"></div><!-- Login Form -->
+     <form id="loginForm">
+      <div class="form-group"><label for="loginEmail">Email Address</label> <input type="email" id="loginEmail" required placeholder="you@example.com">
+      </div><button type="submit" class="auth-btn">Sign In</button>
+      <div class="toggle-auth">
+       Don't have an account? <button type="button" id="toSignup">Sign Up</button>
+      </div>
+     </form><!-- Signup Form -->
+     <form id="signupForm" style="display: none;">
+      <div class="form-group"><label for="signupName">Full Name</label> <input type="text" id="signupName" required placeholder="Your Name">
+      </div>
+      <div class="form-group"><label for="signupEmail">Email Address</label> <input type="email" id="signupEmail" required placeholder="you@example.com">
+      </div><button type="submit" class="auth-btn">Create Account</button>
+      <div class="toggle-auth">
+       Already have an account? <button type="button" id="toLogin">Sign In</button>
+      </div>
+     </form>
+    </div>
+   </div><!-- MAIN APP -->
+   <div id="mainApp" style="display: none; flex: 1; display: flex; flex-direction: column;">
+    <header>
+     <div class="header-left">
+      <h1>🎥 AI Camera Detection</h1>
+      <p>Real-time object detection</p>
+     </div>
+     <div class="header-right">
+      <div class="user-info">
+       <div class="user-name" id="displayName"></div>
+       <div class="user-email" id="displayEmail"></div>
+      </div><button class="btn-logout" id="logoutBtn">Logout</button>
+     </div>
+    </header>
+    <div class="tab-nav"><button class="tab-btn active" data-tab="camera">📷 Camera</button> <button class="tab-btn" data-tab="admin">🔒 Admin</button>
+    </div><!-- CAMERA TAB -->
+    <div id="cameraTab" class="tab-content active">
+     <div class="camera-section">
+      <div class="video-wrapper">
+       <video id="video" playsinline></video>
+       <canvas id="canvas"></canvas>
+       <div class="loading-spinner" id="loadingSpinner">
+        <div class="spinner"></div>
+        <p>Initializing AI Model...</p>
+       </div>
+      </div>
+      <div class="controls"><button class="btn-primary" id="startBtn" disabled>Start Camera</button> <button class="btn-secondary" id="stopBtn" disabled>Stop Camera</button> <button class="btn-secondary" id="clearBtn" disabled>Clear Stats</button>
+      </div>
+      <div class="status-bar">
+       <div class="status-indicator"><span class="status-dot" id="statusDot"></span> <span id="statusText">Loading AI...</span>
+       </div>
+       <div class="status-indicator" id="fpsCounter" style="margin-left: auto;">
+        FPS: 0
+       </div>
+      </div>
+      <div class="stats-grid">
+       <div class="stat-box">
+        <div class="stat-number" id="totalDetections">
+         0
+        </div>
+        <div class="stat-label">
+         Objects Detected
+        </div>
+       </div>
+       <div class="stat-box">
+        <div class="stat-number" id="peopleCount">
+         0
+        </div>
+        <div class="stat-label">
+         People
+        </div>
+       </div>
+       <div class="stat-box">
+        <div class="stat-number" id="frameCounter">
+         0
+        </div>
+        <div class="stat-label">
+         Frames
+        </div>
+       </div>
+      </div>
+     </div>
+    </div><!-- ADMIN TAB -->
+    <div id="adminTab" class="tab-content">
+     <div class="admin-container">
+      <div class="admin-locked">
+       <div class="admin-password-box">
+        <h2>🔐 Admin Area</h2>
+        <p>Enter password to access</p>
+        <div class="admin-unlock-error" id="adminError"></div><input type="password" id="adminPassword" placeholder="Enter admin password"> <button type="button" class="btn-primary" id="unlockAdminBtn">Unlock</button>
+       </div>
+      </div>
+      <div class="admin-content">
+       <div class="admin-stats">
+        <div class="stat-box">
+         <div class="stat-number" id="totalUsers">
+          0
+         </div>
+         <div class="stat-label">
+          Total Users
+         </div>
+        </div>
+        <div class="stat-box">
+         <div class="stat-number" id="totalLogins">
+          0
+         </div>
+         <div class="stat-label">
+          Total Logins
+         </div>
+        </div>
+        <div class="stat-box">
+         <div class="stat-number" id="activeToday">
+          0
+         </div>
+         <div class="stat-label">
+          Active Today
+         </div>
+        </div>
+       </div>
+       <table class="users-table">
+        <thead>
+         <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Joined</th>
+          <th>Logins</th>
+          <th>Last Login</th>
+         </tr>
+        </thead>
+        <tbody id="usersTableBody">
+         <tr>
+          <td colspan="5" class="empty-table">No users yet</td>
+         </tr>
+        </tbody>
+       </table>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    let model = null;
+    let video = null;
+    let canvas = null;
+    let ctx = null;
+    let isRunning = false;
+    let frameCount = 0;
+    let fps = 0;
+    let lastTime = Date.now();
+    let totalFrames = 0;
+    let currentUser = null;
+    let allUsers = [];
+    let adminUnlocked = false;
+
+    const ADMIN_PASSWORD = 'admin123';
+
+    const defaultConfig = { app_title: 'AI Camera Detection System' };
+    let config = { ...defaultConfig };
+
+    window.elementSdk?.init({
+      defaultConfig,
+      onConfigChange: async (newConfig) => {
+        config = { ...config, ...newConfig };
+      },
+      mapToCapabilities: () => ({
+        recolorables: [],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      }),
+      mapToEditPanelValues: () => new Map([['app_title', config.app_title]])
+    });
+
+    const dataHandler = {
+      onDataChanged(data) {
+        allUsers = data || [];
+        if (adminUnlocked) {
+          updateAdminStats();
+        }
+      }
+    };
+
+    async function initializeDataSDK() {
+      if (window.dataSdk) {
+        await window.dataSdk.init(dataHandler);
+      }
+    }
+
+    function showAuthError(message) {
+      const errorEl = document.getElementById('authError');
+      errorEl.textContent = message;
+      errorEl.classList.add('show');
+      setTimeout(() => errorEl.classList.remove('show'), 4000);
+    }
+
+    document.getElementById('toSignup').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('loginForm').style.display = 'none';
+      document.getElementById('signupForm').style.display = 'block';
+    });
+
+    document.getElementById('toLogin').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('signupForm').style.display = 'none';
+      document.getElementById('loginForm').style.display = 'block';
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+
+      const existing = allUsers.find(u => u.email === email);
+
+      if (existing) {
+        currentUser = { ...existing };
+        currentUser.login_count = (currentUser.login_count || 0) + 1;
+        currentUser.last_login = new Date().toISOString();
+
+        const result = await window.dataSdk.update(currentUser);
+        if (result.isOk) {
+          loginSuccess();
+        }
+      } else {
+        showAuthError('Email not found. Please sign up.');
+      }
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('signupName').value;
+      const email = document.getElementById('signupEmail').value;
+
+      const existing = allUsers.find(u => u.email === email);
+      if (existing) {
+        showAuthError('Email already registered.');
+        return;
+      }
+
+      const newUser = {
+        user_id: Date.now().toString(),
+        email,
+        name,
+        created_at: new Date().toISOString(),
+        login_count: 1,
+        last_login: new Date().toISOString()
+      };
+
+      const result = await window.dataSdk.create(newUser);
+      i
